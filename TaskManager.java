@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.PriorityQueue;
 
 /**
@@ -24,21 +25,31 @@ public class TaskManager {
         tasks.add(task);
     }
 
-    // Show ALL tasks, ordered from most important to least important.
+    // Return all tasks in a list, ordered from most important to least important.
     // If we called poll() on the real queue, the tasks would be deleted.
     // So we make a COPY of the queue and poll from the copy instead.
+    // The real queue is not changed. Position 0 of the list is the front task.
+    public ArrayList<Task> getSortedTasks() {
+        ArrayList<Task> sorted = new ArrayList<Task>();
+        PriorityQueue<Task> copy = new PriorityQueue<Task>(tasks);
+        while (!copy.isEmpty()) {
+            sorted.add(copy.poll());   // poll() removes and returns the front task
+        }
+        return sorted;
+    }
+
+    // Show ALL tasks as a numbered list, most important first.
+    // Main uses the same list (getSortedTasks) when the user picks a task by
+    // number, so the numbers always match what the user sees.
     public void displayAllTasks() {
         if (tasks.isEmpty()) {
             System.out.println("There are no tasks yet.");
             return;
         }
 
-        PriorityQueue<Task> copy = new PriorityQueue<Task>(tasks);
-        int number = 1;
-        while (!copy.isEmpty()) {
-            Task t = copy.poll();   // poll() removes and returns the front task
-            System.out.println(number + ". " + t);
-            number++;
+        ArrayList<Task> sorted = getSortedTasks();
+        for (int i = 0; i < sorted.size(); i++) {
+            System.out.println((i + 1) + ". " + sorted.get(i));
         }
     }
 
@@ -57,37 +68,21 @@ public class TaskManager {
         System.out.println("No pending tasks. You are all caught up!");
     }
 
-    // Look for a task by name (ignores upper/lower case).
-    // Returns the Task, or null if it was not found.
-    private Task findTaskByName(String name) {
-        for (Task t : tasks) {
-            if (t.getName().equalsIgnoreCase(name)) {
-                return t;
-            }
-        }
-        return null;
-    }
-
-    // Mark a task as completed. Returns true if it worked.
+    // Mark one specific task as completed.
+    // We receive the exact Task object the user picked, so two tasks with the
+    // same name can never be mixed up.
     // Changing "completed" does not affect the ordering,
     // so the queue stays correct.
-    public boolean markTaskCompleted(String name) {
-        Task t = findTaskByName(name);
-        if (t == null) {
-            return false;
-        }
-        t.setCompleted(true);
-        return true;
+    public void markTaskCompleted(Task task) {
+        task.setCompleted(true);
     }
 
-    // Remove a task from the queue. Returns true if it worked.
-    public boolean removeTask(String name) {
-        Task t = findTaskByName(name);
-        if (t == null) {
-            return false;
-        }
-        tasks.remove(t);
-        return true;
+    // Remove one specific task from the queue. Returns true if it worked.
+    // PriorityQueue.remove() looks for that exact object (Task does not
+    // define its own equals method), so only the picked task is removed,
+    // even if other tasks have the same name.
+    public boolean removeTask(Task task) {
+        return tasks.remove(task);
     }
 
     // Is the queue empty? (handy for Main)
