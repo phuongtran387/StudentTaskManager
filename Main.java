@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.Scanner;
 
 /**
@@ -17,7 +18,9 @@ public class Main {
 
         while (running) {
             printMenu();
-            int choice = readInt("Choose an option (1-6): ");
+            // readIntInRange keeps asking until the user types a number from 1 to 6,
+            // so choice is always valid here.
+            int choice = readIntInRange("Choose an option (1-6): ", 1, 6);
 
             if (choice == 1) {
                 addTask(manager);
@@ -29,11 +32,10 @@ public class Main {
                 completeTask(manager);
             } else if (choice == 5) {
                 removeTask(manager);
-            } else if (choice == 6) {
+            } else {
+                // choice must be 6 (the only option left)
                 System.out.println("Goodbye!");
                 running = false;
-            } else {
-                System.out.println("Invalid choice. Please enter a number from 1 to 6.");
             }
         }
         scanner.close();
@@ -53,7 +55,7 @@ public class Main {
     // Ask the user for task details, then add the task
     private static void addTask(TaskManager manager) {
         System.out.print("Task name: ");
-        String name = scanner.nextLine().trim();
+        String name = readLine();
         if (name.isEmpty()) {
             System.out.println("Task name cannot be empty.");
             return;
@@ -61,46 +63,77 @@ public class Main {
 
         String deadline = readDeadline();
 
-        int priority = readInt("Priority (1-5, where 5 is highest): ");
-        while (priority < 1 || priority > 5) {
-            System.out.println("Priority must be between 1 and 5.");
-            priority = readInt("Priority (1-5, where 5 is highest): ");
-        }
+        // Letters, blanks, and numbers outside 1-5 are all rejected and asked again
+        int priority = readIntInRange("Priority (1-5, where 5 is highest): ", 1, 5);
 
         manager.addTask(new Task(name, deadline, priority));
         System.out.println("Task added!");
     }
 
+    // Show a numbered list of tasks and let the user pick one by number.
+    // Returns the chosen Task, or null if there are no tasks or the user
+    // types 0 to cancel.
+    private static Task chooseTask(TaskManager manager, String message) {
+        ArrayList<Task> sorted = manager.getSortedTasks();
+        if (sorted.isEmpty()) {
+            System.out.println("There are no tasks yet.");
+            return null;
+        }
+
+        manager.displayAllTasks();
+        int number = readIntInRange(message + " (0 to cancel): ", 0, sorted.size());
+        if (number == 0) {
+            System.out.println("Cancelled.");
+            return null;
+        }
+        // The list on screen starts at 1, but ArrayList positions start at 0
+        return sorted.get(number - 1);
+    }
+
     private static void completeTask(TaskManager manager) {
-        System.out.print("Name of the task to mark as completed: ");
-        String name = scanner.nextLine().trim();
-        if (manager.markTaskCompleted(name)) {
+        Task task = chooseTask(manager, "Number of the task to mark as completed");
+        if (task != null) {
+            manager.markTaskCompleted(task);
             System.out.println("Task marked as completed.");
-        } else {
-            System.out.println("No task found with that name.");
         }
     }
 
     private static void removeTask(TaskManager manager) {
-        System.out.print("Name of the task to remove: ");
-        String name = scanner.nextLine().trim();
-        if (manager.removeTask(name)) {
+        Task task = chooseTask(manager, "Number of the task to remove");
+        if (task != null) {
+            manager.removeTask(task);
             System.out.println("Task removed.");
-        } else {
-            System.out.println("No task found with that name.");
         }
     }
 
-    // Keep asking until the user types a valid whole number.
+    // Read one line of text from the user.
+    // If the input has ended (for example the user pressed Ctrl+D), there is
+    // no next line, so we exit politely instead of crashing.
+    private static String readLine() {
+        if (!scanner.hasNextLine()) {
+            System.out.println();
+            System.out.println("Input ended. Goodbye!");
+            System.exit(0);
+        }
+        return scanner.nextLine().trim();
+    }
+
+    // Keep asking until the user types a whole number from min to max.
     // try/catch stops the program from crashing on bad input like "abc".
-    private static int readInt(String message) {
+    private static int readIntInRange(String message, int min, int max) {
         while (true) {
             System.out.print(message);
-            String text = scanner.nextLine().trim();
+            String text = readLine();
             try {
-                return Integer.parseInt(text);
+                int number = Integer.parseInt(text);
+                if (number >= min && number <= max) {
+                    return number;
+                }
+                System.out.println("Please enter a number from " + min + " to " + max + ".");
             } catch (NumberFormatException e) {
-                System.out.println("That is not a valid number. Try again.");
+                // Letters, blank input, decimals, or a number too big for int
+                System.out.println("That is not a valid number. Please enter a number from "
+                        + min + " to " + max + ".");
             }
         }
     }
@@ -109,7 +142,7 @@ public class Main {
     private static String readDeadline() {
         while (true) {
             System.out.print("Deadline (yyyy-MM-dd, e.g. 2026-12-05): ");
-            String text = scanner.nextLine().trim();
+            String text = readLine();
             if (isValidDate(text)) {
                 return text;
             }
